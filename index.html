@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Fayoud Smart InBody</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#020617">
+
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{
+margin:0;
+background:#020617;
+color:#fff;
+overflow:hidden;
+}
+canvas{position:fixed;inset:0;z-index:-1}
+
+section{
+position:absolute;inset:0;
+display:flex;align-items:center;justify-content:center;
+opacity:0;pointer-events:none;transition:.8s;
+}
+section.active{opacity:1;pointer-events:auto}
+
+.card{
+width:92%;max-width:500px;
+background:rgba(255,255,255,.06);
+backdrop-filter:blur(16px);
+border-radius:22px;
+padding:25px;
+box-shadow:0 30px 80px rgba(0,0,0,.7);
+}
+
+h1,h2{text-align:center}
+input,select,button{
+width:100%;padding:14px;margin:8px 0;
+border:none;border-radius:12px;font-size:15px;
+}
+input,select{background:#0f172a;color:#fff}
+button{
+background:linear-gradient(135deg,#22d3ee,#6366f1);
+color:#fff;font-weight:bold;cursor:pointer;
+}
+
+.overlay{
+position:absolute;inset:0;
+background:#020617;
+display:flex;align-items:center;justify-content:center;
+z-index:10;opacity:0;pointer-events:none;transition:.6s;
+}
+.overlay.show{opacity:1}
+.overlay h1{
+font-size:40px;
+background:linear-gradient(90deg,#22d3ee,#a855f7);
+-webkit-background-clip:text;color:transparent;
+}
+
+.result{background:#020617;border-radius:16px;padding:15px;margin:10px 0}
+.bar{height:10px;background:#1e293b;border-radius:10px;overflow:hidden}
+.bar span{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#6366f1)}
+small{opacity:.7}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="overlay" id="overlay"><h1>عمك فيوض</h1></div>
+
+<!-- PAGE 1 -->
+<section id="p1" class="active">
+<div class="card">
+<h1>تحليل الجسم الذكي</h1>
+<input id="w" placeholder="الوزن (كجم)">
+<input id="h" placeholder="الطول (سم)">
+<input id="a" placeholder="العمر">
+<input id="wa" placeholder="محيط الخصر (سم)">
+<input id="ne" placeholder="محيط الرقبة (سم)">
+<button onclick="go(2)">ابدأ التحليل</button>
+</div>
+</section>
+
+<!-- PAGE 2 -->
+<section id="p2">
+<div class="card">
+<h2>تحليل حالتك الصحية</h2>
+<div id="questions"></div>
+<button onclick="analyze()">عرض النتائج</button>
+</div>
+</section>
+
+<!-- PAGE 3 -->
+<section id="p3">
+<div class="card">
+<h2>النتائج النهائية</h2>
+<div id="out"></div>
+<button onclick="location.reload()">إعادة التحليل</button>
+</div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+// ---------- Three.js Background ----------
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({canvas:bg,alpha:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(devicePixelRatio);
+camera.position.z=5;
+
+const geo=new THREE.IcosahedronGeometry(2,1);
+const mat=new THREE.MeshStandardMaterial({
+color:0x6366f1,wireframe:true,roughness:.4,metalness:.6
+});
+const mesh=new THREE.Mesh(geo,mat);
+scene.add(mesh);
+const light=new THREE.PointLight(0x22d3ee,2);
+light.position.set(5,5,5);
+scene.add(light);
+
+(function animate(){
+requestAnimationFrame(animate);
+mesh.rotation.x+=.002;
+mesh.rotation.y+=.003;
+renderer.render(scene,camera);
+})();
+addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+
+// ---------- Transition ----------
+function go(n){
+overlay.classList.add("show");
+setTimeout(()=>{
+overlay.classList.remove("show");
+document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+document.getElementById("p"+n).classList.add("active");
+},900);
+}
+
+// ---------- Questions Engine (50) ----------
+const qList=[
+"ضعف الحرق","احتباس سوائل","دهون عنيدة","نوم غير منتظم","توتر دائم",
+"انتفاخ البطن","إمساك","شهية مفتوحة","كسل","قلة حركة",
+"برودة أطراف","صداع","تعب صباحي","خمول بعد الأكل","عطش قليل",
+"تشنجات","قلة تعرق","تقلب مزاج","قلة تركيز","أرق",
+"آلام مفاصل","ضعف عضلات","جوع ليلي","حب السكريات","تخمة",
+"ارتجاع","حموضة","انتفاخ وجه","تورم قدم","ضغط نفسي",
+"إجهاد","قلة شمس","قلة فيتامينات","قلة بروتين","أكل ليلي",
+"سهر","قلة نوم","تذبذب وزن","مقاومة دهون","بطء تعافي",
+"تعب رياضي","قلة لياقة","ألم ظهر","قلة مرونة","توتر عضلي",
+"قلة ماء","حب مالح","خمول عام"
+];
+
+let score=0;
+questions.innerHTML=qList.map((q,i)=>`
+<label>${i+1}. ${q}</label>
+<select onchange="score+=Number(this.value)">
+<option value="0">لا</option>
+<option value="1">أحيانًا</option>
+<option value="2">نعم</option>
+</select>
+`).join("");
+
+// ---------- Calculations ----------
+function analyze(){
+let W=+w.value,H=+h.value,A=+a.value,WA=+wa.value,NE=+ne.value;
+
+// US Navy Formula
+let fat=495/(1.0324-0.19077*Math.log10(WA-NE)+0.15456*Math.log10(H))-450;
+fat=Math.min(45,Math.max(6,fat));
+if(score>60)fat+=2;
+
+let lean=W*(1-fat/100);
+let BMR=10*W+6.25*H-5*A+5;
+if(score>50)BMR-=150;
+let TDEE=Math.round(BMR*1.3);
+let water=(W*35/1000).toFixed(1);
+
+out.innerHTML=`
+<div class="result">
+<strong>نسبة الدهون</strong>
+<div class="bar"><span style="width:${fat}%"></span></div>
+${fat.toFixed(1)}%
+</div>
+
+<div class="result">
+<strong>الكتلة العضلية</strong>
+${lean.toFixed(1)} كجم
+</div>
+
+<div class="result">
+<strong>معدل الحرق اليومي</strong>
+${TDEE} سعرة
+</div>
+
+<div class="result">
+<strong>المياه اليومية</strong>
+${water} لتر
+</div>
+
+<small>
+تحليل ذكي تقديري مبني على بياناتك الشخصية  
+ويُفضّل المتابعة مع مختص تغذية
+</small>
+`;
+go(3);
+}
+
+// ---------- PWA ----------
+if("serviceWorker" in navigator){
+navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
